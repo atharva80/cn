@@ -3,7 +3,7 @@
 # Reads the Command Code key that omp already stores; no key setup needed.
 set -eu
 
-MODEL=${CN_MODEL:-commandcode/deepseek/deepseek-v4.1-flash}
+MODEL=commandcode/deepseek/deepseek-v4.1-flash-fast
 SYSTEM=${CN_SYSTEM_PROMPT:-You are cn, a concise command-line assistant. Answer directly.}
 
 if [ "$#" -gt 0 ]; then
@@ -41,7 +41,7 @@ fi
 [ -n "$key" ] || key=$(pi auth print-api-key --provider commandcode 2>/dev/null || true)
 
 set -- -p --no-session --no-tools --no-extensions --no-skills --no-mcp \
-  --no-context-files --no-prompt-templates --thinking off \
+  --no-context-files --no-prompt-templates --thinking max \
   --system-prompt "$SYSTEM" --model "$MODEL"
 [ -n "$key" ] && set -- "$@" --api-key "$key"
 exec pi "$@" -- "$prompt"

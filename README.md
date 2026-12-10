@@ -16,8 +16,8 @@ asking the authoritative server again.
 
 ```sh
 git clone https://github.com/atharva80/cn.git
-cd cn
-sudo bash install.sh
+sudo bash cn/install.sh
+cn "your prompt"
 ```
 
 No key prompt, no exports, no config edits. The installer reads the Command
@@ -62,13 +62,12 @@ stdout, one answer per invocation; there is no session or chat history.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `CN_MODEL` | `commandcode/deepseek/deepseek-v4.1-flash` | Pi model selector |
 | `CN_SYSTEM_PROMPT` | short CLI-assistant prompt | System prompt |
 | `CN_API_KEY` | unset | Override the resolved key |
 | `OMP_DB` | `~/.omp/agent/agent.db` | omp credential database |
 
-Model list: `pi --list-models`. Any Command Code model works, for example
-`CN_MODEL=commandcode/claude-sonnet-4-6 cn "hi"`.
+The model is pinned: `commandcode/deepseek/deepseek-v4.1-flash-fast` at
+thinking level `max`. There is no model switch.
 
 ## Uninstall
 
