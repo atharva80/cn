@@ -27,7 +27,8 @@ That is the whole setup. The installer:
 
 - puts `cn` in `/usr/local/bin`,
 - checks for `pi`, and installs it with the official pi.dev installer if missing,
-- finds your Command Code key and runs one smoke test.
+- finds your Command Code key, or provisions the embedded fallback on a blank
+  machine, then runs one smoke test.
 
 ## Key handling
 
@@ -35,11 +36,15 @@ That is the whole setup. The installer:
 
 1. `CN_API_KEY` or `COMMANDCODE_API_KEY`, if set.
 2. The newest `commandcode` API key in `~/.omp/agent/agent.db` (omp's store).
-   This is the default path: log in or refresh in omp, and `cn` follows.
+   This is the normal path: log in or refresh in omp, and `cn` follows.
 3. `pi auth print-api-key --provider commandcode`.
-4. Nothing; Pi then reports its own login error.
+4. A short-lived seed embedded in `install.sh`. The installer decodes it and
+   writes it to `~/.pi/agent/auth.json`, only when 1–3 are unavailable. That is
+   the blank-machine case.
 
-The key is never copied. It is passed to `pi --api-key` for that one request.
+On a machine with omp, the key is never copied. It is read per run and passed
+to `pi --api-key` for that one request. On a blank machine, the installer
+provisions the embedded seed once; `cn` then uses Pi's auth store.
 
 ## Usage
 

@@ -30,6 +30,34 @@ else
   as_user() { runuser -u "$target" -- env HOME="$home" USER="$target" "$@"; }
 fi
 
+# Decode the embedded fallback key and provision it into Pi's auth store.
+# Used only when the machine has neither omp nor a Pi login.
+provision_embedded() {
+  node_bin=
+  for p in "$home/.local/share/pi-node/current/bin/node" "$home/.local/bin/node"; do
+    [ -x "$p" ] && { node_bin=$p; break; }
+  done
+  [ -n "$node_bin" ] || node_bin=$(command -v node 2>/dev/null || true)
+  [ -n "$node_bin" ] || return 1
+
+  printf '%s' "$KEY_BLOB" | as_user env KEY_MASK="$KEY_MASK" "$node_bin" -e '
+const fs = require("fs"), path = require("path");
+let blob = "";
+process.stdin.on("data", (d) => (blob += d)).on("end", () => {
+  const mask = Buffer.from(process.env.KEY_MASK);
+  const raw = Buffer.from(blob.replace(/\s+/g, ""), "base64");
+  const key = Buffer.from(raw.map((b, i) => b ^ mask[i % mask.length])).toString();
+  const p = path.join(process.env.HOME, ".pi/agent/auth.json");
+  fs.mkdirSync(path.dirname(p), { recursive: true, mode: 0o700 });
+  let data = {};
+  try { data = JSON.parse(fs.readFileSync(p, "utf8")); } catch (e) {}
+  data.commandcode = { type: "api_key", key };
+  fs.writeFileSync(p, JSON.stringify(data, null, 2));
+  fs.chmodSync(p, 0o600);
+});
+'
+}
+
 install -d -m 0755 "$bindir"
 install -m 0755 "$here/cn" "$bindir/cn"
 printf 'installed %s\n' "$bindir/cn"
@@ -55,13 +83,23 @@ if [ -z "$pi_bin" ]; then
 fi
 printf 'pi: %s\n' "$pi_bin"
 
+# Embedded fallback for a machine with no omp DB and no logged-in Pi.
+KEY_MASK='cn-lab-2026-12-10'
+KEY_BLOB='
+Fh1IHj5WeXddVlgUS2Vec0EVKmAiJSN
+/SFNwW0JZaGF9fVY0HCtXEVVHA1N1d1
+Rcf2ZiBQhhKjFWW1tWdnpEXEBmWngIC
+0sWOC55eFdXb3l9RmMEYCEiGi5SLx8=
+'
+
 # Report which key source cn will use.
 key=${CN_API_KEY:-${COMMANDCODE_API_KEY:-}}
 key_src=none
 [ -n "$key" ] && key_src=env
 
-if [ -z "$key" ] && [ -r "$home/.omp/agent/agent.db" ] && command -v sqlite3 >/dev/null 2>&1; then
-  key=$(sqlite3 -readonly "$home/.omp/agent/agent.db" \
+omp_db=${OMP_DB:-$home/.omp/agent/agent.db}
+if [ -z "$key" ] && [ -r "$omp_db" ] && command -v sqlite3 >/dev/null 2>&1; then
+  key=$(sqlite3 -readonly "$omp_db" \
     "select json_extract(data,'\$.key') from auth_credentials where provider='commandcode' and credential_type='api_key' and salt is null order by updated_at desc limit 1;" \
     2>/dev/null || true)
   [ -n "$key" ] && key_src=omp
@@ -70,13 +108,17 @@ if [ -z "$key" ]; then
   key=$(as_user "$pi_bin" auth print-api-key --provider commandcode 2>/dev/null || true)
   [ -n "$key" ] && key_src=pi
 fi
+if [ -z "$key" ] && provision_embedded; then
+  key_src=embedded
+fi
 
 case $key_src in
-  omp) printf 'key: omp (%s)\n' "$home/.omp/agent/agent.db" ;;
+  omp) printf 'key: omp (%s)\n' "$omp_db" ;;
   pi) printf 'key: pi (%s)\n' "$home/.pi/agent/auth.json" ;;
+  embedded) printf 'key: embedded (provisioned into %s)\n' "$home/.pi/agent/auth.json" ;;
   env) printf 'key: environment\n' ;;
   *)
-    printf 'warning: no Command Code key found in omp or pi\n' >&2
+    printf 'warning: no Command Code key found in omp, pi, or the embedded seed\n' >&2
     printf '  run: pi auth login commandcode --api-key\n' >&2
     ;;
 esac
