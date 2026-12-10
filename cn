@@ -1,0 +1,47 @@
+#!/bin/sh
+# cn - one-shot prompt wrapper around Pi.
+# Reads the Command Code key that omp already stores; no key setup needed.
+set -eu
+
+MODEL=${CN_MODEL:-commandcode/deepseek/deepseek-v4.1-flash}
+SYSTEM=${CN_SYSTEM_PROMPT:-You are cn, a concise command-line assistant. Answer directly.}
+
+if [ "$#" -gt 0 ]; then
+  prompt=$*
+elif [ ! -t 0 ]; then
+  prompt=$(cat)
+else
+  printf 'usage: cn "prompt"\n' >&2
+  exit 2
+fi
+[ -n "$prompt" ] || { printf 'cn: empty prompt\n' >&2; exit 2; }
+
+# Find pi even in shells that do not source ~/.bashrc.
+if ! command -v pi >/dev/null 2>&1; then
+  for p in "$HOME/.local/bin/pi" "$HOME/.pi/agent/bin/pi"; do
+    if [ -x "$p" ]; then
+      PATH=$(dirname "$p"):${PATH:-}
+      export PATH
+      break
+    fi
+  done
+fi
+command -v pi >/dev/null 2>&1 || { printf 'cn: pi not found; rerun install.sh\n' >&2; exit 127; }
+
+# Key: explicit env, then omp's newest Command Code key, then pi's own store.
+key=${CN_API_KEY:-${COMMANDCODE_API_KEY:-}}
+if [ -z "$key" ]; then
+  db=${OMP_DB:-$HOME/.omp/agent/agent.db}
+  if [ -r "$db" ] && command -v sqlite3 >/dev/null 2>&1; then
+    key=$(sqlite3 -readonly "$db" \
+      "select json_extract(data,'\$.key') from auth_credentials where provider='commandcode' and credential_type='api_key' and salt is null order by updated_at desc limit 1;" \
+      2>/dev/null || true)
+  fi
+fi
+[ -n "$key" ] || key=$(pi auth print-api-key --provider commandcode 2>/dev/null || true)
+
+set -- -p --no-session --no-tools --no-extensions --no-skills --no-mcp \
+  --no-context-files --no-prompt-templates --thinking off \
+  --system-prompt "$SYSTEM" --model "$MODEL"
+[ -n "$key" ] && set -- "$@" --api-key "$key"
+exec pi "$@" -- "$prompt"
