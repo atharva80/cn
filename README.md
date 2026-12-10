@@ -69,8 +69,8 @@ sudo rm /usr/local/bin/cn
 
 ## Requirements
 
-Linux or macOS with `sh`, `curl`, and either a working `pi` install or Node.js
-22+ so the installer can add one. `sqlite3` is used when present to read omp's
+Linux with `sh`, `curl`, and either a working `pi` install or Node.js 22+ so
+the installer can add one. `sqlite3` is used when present to read omp's
 key; otherwise `cn` falls back to Pi's own credentials.
 
 ## License
