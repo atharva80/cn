@@ -16,8 +16,12 @@ asking the authoritative server again.
 
 ```sh
 git clone https://github.com/atharva80/cn.git
-sudo ./cn/install.sh
+cd cn
+sudo bash install.sh
 ```
+
+No key prompt, no exports, no config edits. The installer reads the Command
+Code key omp already stored and proves it with one smoke test.
 
 That is the whole setup. The installer:
 
